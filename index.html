@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Эль Сильбон: Ночь Свистуна</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body { background: #0a0a0f; color: #f0f0f5; overflow: hidden; height: 100vh; width: 100vw; display: flex; flex-direction: column; }
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; padding: 16px; overflow-y: auto; background: radial-gradient(circle at top, #181828 0%, #07070c 100%); }
+  .screen.active { display: flex; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; background: rgba(255,255,255,0.05); padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); }
+  .coins { font-size: 18px; font-weight: bold; color: #ffd700; display: flex; align-items: center; gap: 6px; }
+  .title { font-size: 20px; font-weight: 800; letter-spacing: 1px; color: #ff4d4d; text-shadow: 0 0 10px rgba(255,77,77,0.5); }
+  .section-title { font-size: 14px; text-transform: uppercase; color: #8888a0; margin: 10px 0 6px; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .card { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px; cursor: pointer; transition: 0.15s; text-align: center; }
+  .card.selected { border-color: #ff4d4d; background: rgba(255,77,77,0.15); box-shadow: 0 0 12px rgba(255,77,77,0.3); }
+  .card h4 { font-size: 14px; margin-bottom: 4px; }
+  .card p { font-size: 11px; color: #aaa; }
+  .card .price { margin-top: 6px; font-size: 12px; font-weight: bold; color: #ffd700; }
+  .btn { background: #ff4d4d; color: #fff; border: none; border-radius: 10px; padding: 12px 16px; font-size: 15px; font-weight: bold; cursor: pointer; text-align: center; transition: 0.15s; }
+  .btn:active { transform: scale(0.96); }
+  .btn.secondary { background: #262638; border: 1px solid rgba(255,255,255,0.15); }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .btn-row .btn { flex: 1; min-width: 110px; }
+  #game-screen { padding: 0; background: #050805; position: relative; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none; gap: 8px; flex-wrap: wrap; }
+  .hud-box { background: rgba(0,0,0,0.7); border: 1px solid rgba(255,255,255,0.15); padding: 6px 10px; border-radius: 8px; font-size: 13px; }
+  .whistle-bar-wrap { width: 100%; margin-top: 6px; background: rgba(0,0,0,0.7); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 6px 10px; }
+  .whistle-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; font-weight: bold; }
+  .progress { height: 10px; background: #222; border-radius: 5px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #ff2a2a, #ffaa00, #2aff6d); width: 100%; transition: width 0.2s; }
+  .controls { position: absolute; bottom: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+  .joystick-area { width: 120px; height: 120px; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.2); border-radius: 50%; position: relative; pointer-events: auto; touch-action: none; }
+  .joystick-stick { width: 48px; height: 48px; background: rgba(255,255,255,0.4); border-radius: 50%; position: absolute; top: 34px; left: 34px; pointer-events: none; }
+  .action-btns { display: grid; grid-template-columns: repeat(2, 68px); gap: 10px; pointer-events: auto; }
+  .act-btn { width: 68px; height: 68px; border-radius: 50%; background: rgba(20,20,30,0.85); border: 2px solid rgba(255,255,255,0.25); color: #fff; font-size: 11px; font-weight: bold; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; touch-action: manipulation; }
+  .act-btn span { font-size: 20px; margin-bottom: 2px; }
+  .act-btn:active { transform: scale(0.92); background: rgba(255,77,77,0.4); }
+  .act-btn.disabled { opacity: 0.35; pointer-events: none; }
+  .toast { position: fixed; top: -80px; left: 50%; transform: translateX(-50%); background: #1e1e2e; border: 2px solid #ffd700; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; z-index: 100; transition: top 0.4s; box-shadow: 0 4px 20px rgba(0,0,0,0.8); text-align: center; }
+  .toast.show { top: 16px; }
+  .ending-banner { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 360px; background: rgba(12,12,20,0.92); border: 2px solid #ff4d4d; border-radius: 12px; padding: 12px; text-align: center; display: none; z-index: 50; box-shadow: 0 8px 25px rgba(0,0,0,0.9); }
+  .ending-banner h3 { font-size: 16px; color: #ffd700; margin-bottom: 4px; }
+  .ending-banner p { font-size: 12px; color: #ddd; margin-bottom: 10px; line-height: 1.35; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; flex-direction: column; padding: 16px; z-index: 80; overflow-y: auto; }
+  .modal.active { display: flex; }
+  .ach-item { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .ach-item.unlocked { border-color: #ffd700; background: rgba(255,215,0,0.1); }
+  .credits { margin-top: auto; padding-top: 14px; text-align: center; font-size: 12px; color: #777; }
+</style>
+</head>
+<body>
+<div id="toast" class="toast">🏆 Достижение открыто!</div>
+
+<div id="lobby-screen" class="screen active">
+  <div class="top-bar">
+    <div class="title">ЭЛЬ СИЛЬБОН</div>
+    <div class="coins">🪙 <span id="coin-count">0</span></div>
+  </div>
+
+  <div class="section-title">1. Выберите режим</div>
+  <div class="grid" id="mode-list">
+    <div class="card selected" data-mode="normal"><h4>🌙 Обычный</h4><p>Дожить до 06:00 утра</p></div>
+    <div class="card" data-mode="endless"><h4>♾️ Бесконечный</h4><p>На рекорд времени</p></div>
+    <div class="card" data-mode="blood"><h4>🩸 Кровавая Луна</h4><p>Хардкор + x2 монет</p></div>
+    <div class="card" data-mode="train"><h4>🚂 Поезд</h4><p>Побег от Теке-Теке</p></div>
+  </div>
+
+  <div id="map-section">
+    <div class="section-title">2. Карта (Обычный / Кровавая Луна)</div>
+    <div class="grid" id="map-list">
+      <div class="card selected" data-map="forest"><h4>🌲 Лес</h4><p>Классическая чаща</p></div>
+      <div class="card" data-map="camp"><h4>⛺ Лагерь</h4><p>Заброшенные палатки</p></div>
+      <div class="card" data-map="graveyard"><h4>🪦 Кладбище</h4><p>Мрачные надгробия</p></div>
+    </div>
+  </div>
+
+  <div class="section-title">3. Босс ночи</div>
+  <div class="grid" id="boss-list">
+    <div class="card selected" data-boss="silbon"><h4>🎩 Эль Сильбон</h4><p>Свист наоборот</p></div>
+    <div class="card" data-boss="llorona"><h4>👰 Ла Йорона</h4><p>Плач призрака</p></div>
+    <div class="card" data-boss="siren"><h4>📢 Сиреноголовый</h4><p>Рёв сирен</p></div>
+  </div>
+
+  <div class="section-title">4. Ваш класс</div>
+  <div class="grid" id="class-list"></div>
+
+  <div class="btn-row">
+    <button class="btn" id="start-btn">▶ ИГРАТЬ</button>
+    <button class="btn secondary" id="shop-btn">🛒 Магазин</button>
+    <button class="btn secondary" id="ach-btn">🏆 Достижения</button>
+  </div>
+
+  <div class="credits">Авторы: <b>Gemini</b> и <b>Draniki squad</b></div>
+</div>
+
+<div id="game-screen" class="screen">
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud">
+    <div class="hud-box">⏰ <span id="hud-time">00:00</span></div>
+    <div class="hud-box">🔥 Костёр: <span id="hud-fire">100%</span></div>
+    <div class="hud-box">🪵 Дрова: <span id="hud-wood">0</span></div>
+    <div class="whistle-bar-wrap">
+      <div class="whistle-label">
+        <span id="whistle-hint">🔊 Громкий свист (Он далеко)</span>
+        <span id="whistle-pct">100%</span>
+      </div>
+      <div class="progress"><div id="whistle-fill" class="progress-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="ending-banner" class="ending-banner">
+    <h3 id="end-title">Концовка</h3>
+    <p id="end-desc">Описание концовки</p>
+    <button class="btn" style="padding: 8px 14px; font-size: 13px;" id="back-lobby-btn">В лобби (+<span id="end-coins">0</span> 🪙)</button>
+  </div>
+
+  <div class="controls" id="controls">
+    <div class="joystick-area" id="joystick">
+      <div class="joystick-stick" id="stick"></div>
+    </div>
+    <div class="action-btns" id="action-btns"></div>
+  </div>
+</div>
+
+<div id="shop-modal" class="modal">
+  <div class="top-bar">
+    <div class="title" style="font-size:16px;">🛒 МАГАЗИН</div>
+    <div class="coins">🪙 <span id="shop-coins">0</span></div>
+  </div>
+  <div class="section-title">Мелодии свиста Эль Сильбона</div>
+  <div class="grid" id="shop-whistles"></div>
+  <div class="section-title">Скины на Эль Сильбона</div>
+  <div class="grid" id="shop-skins"></div>
+  <button class="btn secondary" style="margin-top:16px;" onclick="closeModals()">Закрыть</button>
+</div>
+
+<div id="ach-modal" class="modal">
+  <div class="top-bar">
+    <div class="title" style="font-size:16px;">🏆 ДОСТИЖЕНИЯ</div>
+    <button class="btn secondary" style="padding:6px 12px; font-size:12px;" onclick="closeModals()">✕</button>
+  </div>
+  <div id="ach-list"></div>
+</div>
+
+<script>
+const defaultSave = {
+  coins: 50,
+  selectedClass: 'survivor',
+  unlockedClasses: ['survivor'],
+  selectedWhistle: 'classic', unlockedWhistles: ['classic'],
+  selectedSkin: 'default', unlockedSkins: ['default'], achievements: []
+};
+let save = JSON.parse(localStorage.getItem('elSilbonSave')) || defaultSave;
+function persist() { localStorage.setItem('elSilbonSave', JSON.stringify(save)); updateUI(); }
+
+const CLASSES = [
+  { id: 'survivor', name: 'Выживший', desc: 'Базовый набор защиты', price: 0 },
+  { id: 'forester', name: 'Лесник', desc: '+50% скорости сбора дров', price: 150 },
+  { id: 'doghandler', name: 'Кинолог', desc: 'Лай собаки в 2 раза чаще', price: 250 },
+  { id: 'musician', name: 'Музыкант', desc: '4 заряда окарины за ночь', price: 400 },
+  { id: 'cameraman', name: 'Big Cameraman', desc: 'Базука вместо перца и окарины!', price: 999 },
+  { id: 'necromancer', name: 'Некромант [ULT]', desc: 'Призыв Теке-Теке (100% свиста)', price: 1200 }
+];
+const WHISTLES = [
+  { id: 'classic', name: 'Классический', desc: 'Жуткая гамма До-Си', price: 0, freq: 520 },
+  { id: 'echo', name: 'Лесное эхо', desc: 'Глубокий низкий свист', price: 100, freq: 340 },
+  { id: 'cyber', name: '8-Бит Сирена', desc: 'Ретро-сигнал тревоги', price: 250, freq: 780 }
+];
+const SKINS = [
+  { id: 'default', name: 'Обычный призрак', desc: 'Шляпа и мешок костей', price: 0, color: '#2b2b36' },
+  { id: 'cyber', name: 'Кибер-Сильбон', desc: 'Неоновый визор', price: 300, color: '#00f0ff' },
+  { id: 'santa', name: 'Злой Санта', desc: 'Мешок с подарками', price: 500, color: '#d62828' },
+  { id: 'pirate', name: 'Призрак Пирата', desc: 'Треуголка и крюк', price: 700, color: '#f4a261' }
+];
+const ACHIEVEMENTS = [
+  { id: 'greedy', name: 'Жадина!', desc: 'Использовать окарину 3 раза за ночь' },
+  { id: 'bark', name: 'Гав гав', desc: 'Выжить до рассвета, используя только лай собаки' },
+  { id: 'spicy', name: 'Перчинка', desc: 'Использовать перец чили при шкале свиста 30%–40%' },
+  { id: 'tokyo', name: 'Годзилла в Токио', desc: 'Сыграть на окарине, когда враг ближе 20 метров' },
+  { id: 'disco', name: 'Ночной танцор', desc: 'Сыграть на окарине при 90%–100% свиста' },
+  { id: 'boom', name: 'Скибиди-залп', desc: 'Подстрелить босса из базуки Big Cameraman' },
+  { id: 'necro', name: 'Любовь к мертвецам', desc: 'Призвать Теке-Теке классом Некромант' },
+  { id: 'train_win', name: 'Пассажир в ночи', desc: 'Спастись от Теке-Теке в режиме Поезд' }
+];
+
+let selectedMode = 'normal', selectedMap = 'forest', selectedBoss = 'silbon';
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playWhistleSound(pct) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const w = WHISTLES.find(x => x.id === save.selectedWhistle) || WHISTLES[0];
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = w.id === 'cyber' ? 'square' : 'sine';
+  osc.frequency.setValueAtTime(w.freq, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(w.freq * 1.35, audioCtx.currentTime + 0.5);
+  const vol = Math.max(0.02, (pct / 100) * 0.25);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + 0.6);
+}
+function playFx(freq, type = 'sawtooth', dur = 0.25) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = type; osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+function unlockAch(id) {
+  if (!save.achievements.includes(id)) {
+    save.achievements.push(id); persist();
+    const a = ACHIEVEMENTS.find(x => x.id === id);
+    const t = document.getElementById('toast');
+    t.textContent = `🏆 Достижение: ${a.name}!`;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+}
+function updateUI() {
+  document.getElementById('coin-count').textContent = save.coins;
+  document.getElementById('shop-coins').textContent = save.coins;
+  const classList = document.getElementById('class-list'); classList.innerHTML = '';
+  CLASSES.forEach(c => {
+    const unlocked = save.unlockedClasses.includes(c.id);
+    const div = document.createElement('div');
+    div.className = 'card' + (save.selectedClass === c.id ? ' selected' : '');
+    div.innerHTML = `<h4>${c.name}</h4><p>${c.desc}</p><div class="price">${unlocked ? (save.selectedClass === c.id ? '✅ Выбрано' : 'Открыто') : '🪙 ' + c.price}</div>`;
+    div.onclick = () => {
+      if (unlocked) { save.selectedClass = c.id; persist(); }
+      else if (save.coins >= c.price) { save.coins -= c.price; save.unlockedClasses.push(c.id); save.selectedClass = c.id; persist(); }
+      else alert('Недостаточно монет!');
+    };
+    classList.appendChild(div);
+  });
+}
+
+document.querySelectorAll('#mode-list .card').forEach(el => {
+  el.onclick = () => {
+    document.querySelectorAll('#mode-list .card').forEach(x => x.classList.remove('selected'));
+    el.classList.add('selected'); selectedMode = el.dataset.mode;
+    document.getElementById('map-section').style.display = selectedMode === 'train' ? 'none' : 'block';
+  };
+});
+document.querySelectorAll('#map-list .card').forEach(el => {
+  el.onclick = () => {
+    document.querySelectorAll('#map-list .card').forEach(x => x.classList.remove('selected'));
+    el.classList.add('selected'); selectedMap = el.dataset.map;
+  };
+});
+document.querySelectorAll('#boss-list .card').forEach(el => {
+  el.onclick = () => {
+    document.querySelectorAll('#boss-list .card').forEach(x => x.classList.remove('selected'));
+    el.classList.add('selected'); selectedBoss = el.dataset.boss;
+  };
+});
+document.getElementById('shop-btn').onclick = () => { renderShop(); document.getElementById('shop-modal').classList.add('active'); };
+document.getElementById('ach-btn').onclick = () => {
+  const list = document.getElementById('ach-list'); list.innerHTML = '';
+  ACHIEVEMENTS.forEach(a => {
+    const ok = save.achievements.includes(a.id);
+    list.innerHTML += `<div class="ach-item ${ok ? 'unlocked' : ''}"><div><b>${a.name}</b><br><small style="color:#aaa">${a.desc}</small></div><div>${ok ? '✅' : '🔒'}</div></div>`;
+  });
+  document.getElementById('ach-modal').classList.add('active');
+};
+function closeModals() { document.querySelectorAll('.modal').forEach(m => m.classList.remove('active')); }
+
+function renderShop() {
+  const sw = document.getElementById('shop-whistles'); sw.innerHTML = '';
+  WHISTLES.forEach(w => {
+    const ok = save.unlockedWhistles.includes(w.id);
+    const div = document.createElement('div');
+    div.className = 'card' + (save.selectedWhistle === w.id ? ' selected' : '');
+    div.innerHTML = `<h4>${w.name}</h4><p>${w.desc}</p><div class="price">${ok ? (save.selectedWhistle === w.id ? '✅ Надет' : 'Выбрать') : '🪙 ' + w.price}</div>`;
+    div.onclick = () => {
+      if (ok) { save.selectedWhistle = w.id; persist(); renderShop(); }
+      else if (save.coins >= w.price) { save.coins -= w.price; save.unlockedWhistles.push(w.id); save.selectedWhistle = w.id; persist(); renderShop(); }
+    };
+    sw.appendChild(div);
+  });
+  const ss = document.getElementById('shop-skins'); ss.innerHTML = '';
+  SKINS.forEach(s => {
+    const ok = save.unlockedSkins.includes(s.id);
+    const div = document.createElement('div');
+    div.className = 'card' + (save.selectedSkin === s.id ? ' selected' : '');
+    div.innerHTML = `<h4>${s.name}</h4><p>${s.desc}</p><div class="price">${ok ? (save.selectedSkin === s.id ? '✅ Надет' : 'Выбрать') : '🪙 ' + s.price}</div>`;
+    div.onclick = () => {
+      if (ok) { save.selectedSkin = s.id; persist(); renderShop(); }
+      else if (save.coins >= s.price) { save.coins -= s.price; save.unlockedSkins.push(s.id); save.selectedSkin = s.id; persist(); renderShop(); }
+    };
+    ss.appendChild(div);
+  });
+}
+
+const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d');
+let gameLoopId, state, joyVec = { x: 0, y: 0 }, keys = {}, lastTime = 0;
+function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+window.addEventListener('resize', resizeCanvas);
+
+const joyEl = document.getElementById('joystick'), stickEl = document.getElementById('stick');
+joyEl.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const rect = joyEl.getBoundingClientRect(), touch = e.touches[0];
+  let dx = touch.clientX - (rect.left + 60), dy = touch.clientY - (rect.top + 60);
+  const dist = Math.hypot(dx, dy);
+  if (dist > 36) { dx = (dx / dist) * 36; dy = (dy / dist) * 36; }
+  stickEl.style.transform = `translate(${dx}px, ${dy}px)`;
+  joyVec = { x: dx / 36, y: dy / 36 };
+}, { passive: false });
+joyEl.addEventListener('touchend', () => { stickEl.style.transform = 'translate(0px, 0px)'; joyVec = { x: 0, y: 0 }; });
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+document.getElementById('start-btn').onclick = startGame;
+document.getElementById('back-lobby-btn').onclick = () => {
+  document.getElementById('game-screen').classList.remove('active');
+  document.getElementById('lobby-screen').classList.add('active');
+  cancelAnimationFrame(gameLoopId);
+};
+
+function startGame() {
+  resizeCanvas();
+  document.getElementById('lobby-screen').classList.remove('active');
+  document.getElementById('game-screen').classList.add('active');
+  document.getElementById('ending-banner').style.display = 'none';
+  document.getElementById('controls').style.display = 'flex';
+  const maxOcarina = save.selectedClass === 'musician' ? 4 : 3;
+  state = {
+    time: 0, fire: 100, wood: 0, player: { x: canvas.width / 2, y: canvas.height / 2, speed: 3.2 },
+    bossDist: 100, ocarinaLeft: maxOcarina, ocarinaCd: 0, barkCd: 0, chiliCd: 0, whipCd: 0,
+{
+  "name": "Эль Сильбон: Ночь Свистуна",
+  "short_name": "Эль Сильбон",
+  "start_url": "index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0a0a0f",
+  "theme_color": "#0a0a0f",
+  "icons": [
+    {
+      "src": "https://flaticon.com",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+  }
+  self.addEventListener('install', e => {
+  e.waitUntil(caches.open('el-silbon-v1').then(cache => cache.addAll(['./', './index.html', './manifest.json'])));
+});
+self.addEventListener('fetch', e => {
+  e.respondWith(caches.match(e.request).then(res => res || fetch(e.request)));
+});
